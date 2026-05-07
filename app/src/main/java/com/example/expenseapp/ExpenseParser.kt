@@ -143,16 +143,73 @@ object ExpenseParser {
             return amountStr?.replace(",", "")?.toDoubleOrNull()
         }
         
+        // Pattern 3: "credited by [amount]" format (for income tracking)
+        val creditPattern = Pattern.compile("credited (?:by|with)\\s+([\\d,]+\\.?\\d*)", Pattern.CASE_INSENSITIVE)
+        val creditMatcher = creditPattern.matcher(text)
+        if (creditMatcher.find()) {
+            val amountStr = creditMatcher.group(1)
+            return amountStr?.replace(",", "")?.toDoubleOrNull()
+        }
+        
+        // Pattern 4: "withdrawn [amount]" / "w/d [amount]" ATM patterns
+        val withdrawalPattern = Pattern.compile("(?:withdrawn|w/d|wd)\\s+(?:Rs\\.?|INR)?\\s*([\\d,]+\\.?\\d*)", Pattern.CASE_INSENSITIVE)
+        val withdrawalMatcher = withdrawalPattern.matcher(text)
+        if (withdrawalMatcher.find()) {
+            val amountStr = withdrawalMatcher.group(1)
+            return amountStr?.replace(",", "")?.toDoubleOrNull()
+        }
+        
+        // Pattern 5: "sent [amount]" / "paid [amount]" UPI patterns without currency marker
+        val sentPattern = Pattern.compile("(?:sent|paid|transferred)\\s+(?:Rs\\.?|INR)?\\s*([\\d,]+\\.?\\d*)\\s+(?:to|via|using)", Pattern.CASE_INSENSITIVE)
+        val sentMatcher = sentPattern.matcher(text)
+        if (sentMatcher.find()) {
+            val amountStr = sentMatcher.group(1)
+            return amountStr?.replace(",", "")?.toDoubleOrNull()
+        }
+        
+        // Pattern 6: Standalone amount after "spent" (credit card format)
+        val spentPattern = Pattern.compile("spent\\s+(?:Rs\\.?|INR)?\\s*([\\d,]+\\.?\\d*)", Pattern.CASE_INSENSITIVE)
+        val spentMatcher = spentPattern.matcher(text)
+        if (spentMatcher.find()) {
+            val amountStr = spentMatcher.group(1)
+            return amountStr?.replace(",", "")?.toDoubleOrNull()
+        }
+        
+        // Pattern 7: DD-MMM-YY date format prefixed amounts (e.g., "10/05/24 08:33 Debit Rs 500")
+        val datedTxnPattern = Pattern.compile("\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}.*?\\d{1,2}:\\d{2}.*?(?:debit|credit|spent|paid).*?([\\d,]+\\.\\d{2})", Pattern.CASE_INSENSITIVE)
+        val datedTxnMatcher = datedTxnPattern.matcher(text)
+        if (datedTxnMatcher.find()) {
+            val amountStr = datedTxnMatcher.group(1)
+            return amountStr?.replace(",", "")?.toDoubleOrNull()
+        }
+        
         return null
     }
 
     private fun extractDate(text: String, timestampMillis: Long?): String {
+        // Pattern 1: Standard DD-MM-YYYY or DD/MM/YYYY
         val pattern = Pattern.compile("(\\d{1,2})[-/](\\d{1,2})[-/](\\d{2,4})")
         val matcher = pattern.matcher(text)
         if (matcher.find()) {
             val day = (matcher.group(1) ?: "1").toIntOrNull() ?: 1
             val month = (matcher.group(2) ?: "1").toIntOrNull() ?: 1
             var year = matcher.group(3) ?: "2026"
+            if (year.length == 2) year = "20$year"
+            return String.format(Locale.getDefault(), "%s-%02d-%02d", year, month, day)
+        }
+        
+        // Pattern 2: DDMMMYY format (e.g., 01May26, 12Jan25)
+        val monthNames = mapOf(
+            "jan" to 1, "feb" to 2, "mar" to 3, "apr" to 4, "may" to 5, "jun" to 6,
+            "jul" to 7, "aug" to 8, "sep" to 9, "oct" to 10, "nov" to 11, "dec" to 12
+        )
+        val ddmmmyyPattern = Pattern.compile("(\\d{1,2})([a-z]{3})(\\d{2,4})", Pattern.CASE_INSENSITIVE)
+        val ddmmmyyMatcher = ddmmmyyPattern.matcher(text)
+        if (ddmmmyyMatcher.find()) {
+            val day = (ddmmmyyMatcher.group(1) ?: "1").toIntOrNull() ?: 1
+            val monthStr = (ddmmmyyMatcher.group(2) ?: "jan").lowercase()
+            var year = ddmmmyyMatcher.group(3) ?: "2026"
+            val month = monthNames[monthStr] ?: 1
             if (year.length == 2) year = "20$year"
             return String.format(Locale.getDefault(), "%s-%02d-%02d", year, month, day)
         }

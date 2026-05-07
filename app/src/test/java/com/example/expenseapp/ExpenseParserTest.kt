@@ -88,4 +88,58 @@ class ExpenseParserTest {
         assertEquals("Cred", result.source)
         assertEquals("UPI", result.paymentType)
     }
+
+    @Test
+    fun testCreditedByAmountPattern() {
+        // Credit notification: "credited by" format
+        val sms = "Your a/c X1234 has been credited by 15000.00 on 05May26 from SALARY CREDIT Refno 9876543210"
+        val result = ExpenseParser.parse(sms, smsAddress = "HDFCBK")
+
+        assertNotNull("Should parse credit SMS with 'credited by' pattern", result)
+        assertEquals(15000.00, result!!.amount, 0.01)
+    }
+
+    @Test
+    fun testWithdrawnAmountPattern() {
+        // ATM withdrawal: "withdrawn" format
+        val sms = "Dear Customer, Rs 10,000 has been withdrawn from your a/c XX1234 at ATM Chennai on 10-05-26. Available balance: Rs 45,230.50"
+        val result = ExpenseParser.parse(sms, smsAddress = "ICICIBK")
+
+        assertNotNull("Should parse ATM withdrawal SMS", result)
+        assertEquals(10000.0, result!!.amount, 0.01)
+        assertEquals("Debit Card", result.paymentType)
+    }
+
+    @Test
+    fun testDatedTransactionDebitFormat() {
+        // POS/Date-time prefixed format: "10/05/24 08:33 Debit Rs 500"
+        val sms = "HDFCBK 10/05/24 08:33 Debit Rs 500 Bal Rs 10,000 POS 1234567890 Thank you for using HDFC Bank"
+        val result = ExpenseParser.parse(sms, smsAddress = "HDFCBK")
+
+        assertNotNull("Should parse dated transaction SMS", result)
+        assertEquals(500.0, result!!.amount, 0.01)
+    }
+
+    @Test
+    fun testSpentAmountPattern() {
+        // Credit card: "spent" format
+        val sms = "You have spent Rs 2,450.00 on your HDFC Credit Card XX2345 at SWIGGY on 12-05-26. Total outstanding: Rs 15,320.50"
+        val result = ExpenseParser.parse(sms, smsAddress = "HDFCBK")
+
+        assertNotNull("Should parse credit card spent SMS", result)
+        assertEquals(2450.0, result!!.amount, 0.01)
+        assertEquals("Credit Card", result.paymentType)
+        assertEquals("Food", result.ruleCategory)
+    }
+
+    @Test
+    fun testPaidToWithoutCurrencyMarker() {
+        // UPI: "paid 500 to" format without Rs/INR
+        val sms = "UPI transaction successful. Paid 350 to zomatoltd@axisbank via PhonePe on 08May26. Ref: UPI123456789."
+        val result = ExpenseParser.parse(sms, smsAddress = "AXISBK")
+
+        assertNotNull("Should parse UPI paid without currency marker", result)
+        assertEquals(350.0, result!!.amount, 0.01)
+        assertEquals("UPI", result.paymentType)
+    }
 }
