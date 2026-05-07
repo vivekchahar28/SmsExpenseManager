@@ -127,12 +127,22 @@ object ExpenseParser {
     }
 
     private fun extractAmount(text: String): Double? {
-        val pattern = Pattern.compile("(?:rs\\.?|inr)\\s*([\\d,]+\\.?\\d*)|([\\d,]+\\.?\\d*)\\s*(?:rs\\.?|inr)", Pattern.CASE_INSENSITIVE)
-        val matcher = pattern.matcher(text)
-        if (matcher.find()) {
-            val amountStr = matcher.group(1) ?: matcher.group(2)
+        // Pattern 1: Standard currency markers (Rs, INR)
+        val currencyPattern = Pattern.compile("(?:rs\\.?|inr)\\s*([\\d,]+\\.?\\d*)|([\\d,]+\\.?\\d*)\\s*(?:rs\\.?|inr)", Pattern.CASE_INSENSITIVE)
+        val currencyMatcher = currencyPattern.matcher(text)
+        if (currencyMatcher.find()) {
+            val amountStr = currencyMatcher.group(1) ?: currencyMatcher.group(2)
             return amountStr?.replace(",", "")?.toDoubleOrNull()
         }
+        
+        // Pattern 2: SBI-style "debited by [amount]" format (no currency marker)
+        val sbiPattern = Pattern.compile("debited (?:by|for|with)\\s+([\\d,]+\\.?\\d*)", Pattern.CASE_INSENSITIVE)
+        val sbiMatcher = sbiPattern.matcher(text)
+        if (sbiMatcher.find()) {
+            val amountStr = sbiMatcher.group(1)
+            return amountStr?.replace(",", "")?.toDoubleOrNull()
+        }
+        
         return null
     }
 

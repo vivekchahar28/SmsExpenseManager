@@ -76,4 +76,16 @@ class ExpenseParserTest {
         assertNotNull(result)
         assertEquals(105.0, result!!.amount, 0.01)
     }
+
+    @Test
+    fun testSbiDebitedByAmountWithoutCurrencyMarker() {
+        // SBI-style SMS: "debited by" format without Rs/INR prefix
+        val sms = "Dear UPI user A/C X7078 debited by 20592.22 on date 01May26 trf to CRED Refno 612166897084 If not u? call-1800111109 for other services-18001234-SBI"
+        val result = ExpenseParser.parse(sms, smsAddress = "SBI")
+
+        assertNotNull("Should parse SBI SMS with 'debited by' pattern", result)
+        assertEquals(20592.22, result!!.amount, 0.01)
+        assertEquals("Cred", result.source)
+        assertEquals("UPI", result.paymentType)
+    }
 }
